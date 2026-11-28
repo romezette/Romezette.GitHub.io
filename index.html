@@ -388,6 +388,8 @@
             <h2 id="overlayTitle">RIGHT MIND RUN — 3 STAGES</h2>
             <p id="overlayText">A PantherLyfe Entertainment Global production. STAGE 1: run Houston — 6 chains, 5 pops — then face the giant RECORD INDUSTRY MONSTER. STAGE 2: save the day as a DJ. STAGE 3: save the day in your candy blue Cadillac slab. First, Romezette dances to "Right Mind" for 4 seconds — then GO!</p>
             <button id="overlayBtn" type="button">▶ START GAME</button>
+            <a id="albumCta" href="https://www.pantherlyfeglobal.net/no-rushn" target="_blank" rel="noopener" style="display:none;margin-top:14px;padding:14px 18px;background:linear-gradient(180deg,#f0d26e,#d4af37);color:#000;font-weight:800;font-size:1.05rem;text-align:center;text-decoration:none;border-radius:12px;letter-spacing:.02em;">🎧 HEAR THE ALBUM — NO RUSH'N</a>
+            <p id="albumCtaSub" style="display:none;margin-top:8px;text-align:center;font-size:.9rem;opacity:.85;">The book RHYTHM OF RESILIENCE is free with the album.</p>
           </div>
         </div>
         <div id="celebrate" aria-live="polite">
@@ -446,6 +448,8 @@
             <h2>🧠 RIGHT MIND! — YOU DID IT!</h2>
             <p>You dropped the Record Industry Monster, saved the day as a DJ, and rolled home in the candy blue slab. All 3 stages — SAVED. Your mind is right!</p>
             <p class="stats" id="winStats"></p>
+            <a href="https://www.pantherlyfeglobal.net/no-rushn" target="_blank" rel="noopener" style="display:block;margin-top:14px;padding:14px 18px;background:linear-gradient(180deg,#f0d26e,#d4af37);color:#000;font-weight:800;font-size:1.05rem;text-align:center;text-decoration:none;border-radius:12px;letter-spacing:.02em;">🎧 HEAR THE ALBUM — NO RUSH'N</a>
+            <p style="margin-top:8px;text-align:center;font-size:.9rem;opacity:.85;">The book RHYTHM OF RESILIENCE is free with the album.</p>
           </div>
         </div>
         <div id="finale">
@@ -1870,6 +1874,8 @@
           overlayTitle.textContent = 'OUT OF LIVES!';
           overlayText.textContent = 'Stage ' + (stageIndex + 1) + ' got the best of that run — but your mind is still right. Collected: ' + chains + ' / ' + NEED_CHAINS + ' · Popped: ' + popped + ' / ' + NEED_POPPED + '. Run this stage back!';
           overlayBtn.textContent = '↻ TRY AGAIN';
+          document.getElementById('albumCta').style.display = 'block';
+          document.getElementById('albumCtaSub').style.display = 'block';
           overlay.classList.remove('hidden');
           say('Out of lives — tap TRY AGAIN!');
           beep(160, 0.35, 'sawtooth');
@@ -2156,6 +2162,8 @@
 
         document.getElementById('startBtn').addEventListener('click', startGame);
         overlayBtn.addEventListener('click', function () {
+          document.getElementById('albumCta').style.display = 'none';
+          document.getElementById('albumCtaSub').style.display = 'none';
           if (overlayMode === 'next') startStage(stageIndex + 1, false);
           else if (overlayMode === 'retry') startStage(stageIndex, false);
           else startGame();
