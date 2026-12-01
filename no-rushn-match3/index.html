@@ -120,6 +120,9 @@
   }
   .tile:hover{transform:translateY(-1px);}
   .tile-emoji{font-size:clamp(19px,5.2vw,30px); line-height:1; filter:drop-shadow(0 0 6px var(--tc)); pointer-events:none;}
+  .tile-img{width:96%; max-width:48px; height:auto; pointer-events:none; filter:drop-shadow(0 0 6px rgba(255,49,49,.65));}
+  .legend-img{height:15px; width:auto;}
+  .story-logo{display:block; width:min(250px,72vw); height:auto; margin:12px auto 2px; filter:drop-shadow(0 0 14px rgba(255,49,49,.45));}
   .tile-name{font-size:7px; letter-spacing:.08em; font-weight:900; pointer-events:none;}
   .tile-tag{position:absolute; top:3px; right:4px; font-size:6px; font-weight:900; letter-spacing:.08em; pointer-events:none;}
   .tile.selected{transform:translateY(-5px) scale(1.08); box-shadow:0 0 0 3px var(--gold), 0 0 24px var(--gold); z-index:2;}
@@ -386,6 +389,7 @@
     <h3 id="storyKicker">LEVEL 1</h3>
     <h2 id="storyTitle">The Bedroom Studio</h2>
     <p id="storyText"></p>
+    <img class="story-logo" id="storyLogo" alt="The Streets" hidden>
     <div class="reward-box"><span>🎁 WHAT YOU GET</span><strong id="storyReward"></strong></div>
     <div class="final-meta"><span id="storyMoves"></span><span id="storyTarget"></span></div>
     <button class="btn primary big" id="storyStartBtn">▶ Hit the Board</button>
@@ -515,6 +519,14 @@ const ALBUM = [
   { title:"Happiness",      parts:["media/album-08-a.mp3.b64.txt", "media/album-08-b.mp3.b64.txt"] }
 ];
 const WIN_CLIP_URL = "media/win-clip.mp3.b64.txt";
+const STREETS_LOGO_URL = "media/streets-logo.png.b64.txt";
+let streetsLogoURL = null;
+mediaBlobURL(STREETS_LOGO_URL, "image/png").then(u => {
+  streetsLogoURL = u;
+  const sl = $("storyLogo"); if (sl) sl.src = u;
+  try { renderLegend(); } catch(e){}
+  try { if (typeof board !== "undefined" && board && board.length) renderBoard(); } catch(e){}
+}).catch(() => {});
 
 /* Decode a base64-text media file (same folder tree as this page) into
    a playable Blob URL. Fetched once per file, then cached. */
@@ -552,7 +564,7 @@ const TILE_TYPES = {
   verse:   { key:"verse",   emoji:"🎤", name:"Verse",   tag:"VERSE",  color:"#f59e0b", bg:"#211400", note:"= The Verse" },
   hook:    { key:"hook",    emoji:"🎹", name:"Hook",    tag:"HOOK",   color:"#fff7ad", bg:"#201a06", note:"= The Hook" },
   mix:     { key:"mix",     emoji:"🎧", name:"Mix",     tag:"MIX",    color:"#fef3c7", bg:"#1c1508", note:"= The Mix" },
-  streets: { key:"streets", emoji:"🛣️", name:"Streets", tag:"STREETS",color:"#fbbf24", bg:"#231a02", note:"= The Streets" },
+  streets: { key:"streets", emoji:"🛣️", name:"Streets", tag:"STREETS",color:"#ff3131", bg:"#2a0606", note:"= The Streets" },
   classic: { key:"classic", emoji:"📀", name:"Classic", tag:"CLASSIC",color:"#eab308", bg:"#191503", note:"= The Classic" }
 };
 const BASE_TILES = ["single","verse","hook","mix"];       // Level 1 — bedroom only
@@ -987,7 +999,10 @@ function renderBoard(){
     el.style.setProperty("--tc", def.color);
     el.style.setProperty("--tb", def.bg);
     el.setAttribute("aria-label", name + " tile, row " + (r+1) + " column " + (c+1));
-    el.innerHTML = '<span class="tile-emoji">' + emoji + '</span>' +
+    const faceHtml = (!cell.special && def.key === "streets" && streetsLogoURL)
+      ? '<img class="tile-img" src="' + streetsLogoURL + '" alt="The Streets">'
+      : '<span class="tile-emoji">' + emoji + '</span>';
+    el.innerHTML = faceHtml +
                    '<span class="tile-name">' + name + '</span>' +
                    (cell.special ? '<span class="tile-tag">' + tag + '</span>' : '');
     if (selected && selected.r === r && selected.c === c) el.classList.add("selected");
@@ -1021,6 +1036,7 @@ function renderLegend(){
   const L = level();
   $("legend").innerHTML = L.tiles.map(t => {
     const d = TILE_TYPES[t];
+    if (t === "streets" && streetsLogoURL) return '<span><img class="legend-img" src="' + streetsLogoURL + '" alt="The Streets">' + d.note + '</span>';
     return '<span><i style="background:' + d.bg + '; color:' + d.color + ';">' + d.emoji + '</i>' + d.note + '</span>';
   }).join("") + '<span><i style="background:#241a00;">🌟</i>= Golden CD (match 4)</span>' +
                '<span><i style="background:#241a00;">🐆</i>= Panther Bomb (match 5)</span>';
@@ -1325,6 +1341,7 @@ function showStoryCard(){
   $("storyKicker").textContent = "LEVEL " + L.n + " OF 10 — WHOWANTSUM RECORDS";
   $("storyTitle").textContent = L.name;
   $("storyText").textContent = L.story;
+  const sl = $("storyLogo"); if (sl) sl.hidden = !(L.n === 4 && streetsLogoURL);
   $("storyReward").textContent = L.reward;
   $("storyMoves").textContent = "🎯 " + L.moves + " moves";
   $("storyTarget").textContent = "🏆 Hit target: " + L.target.toLocaleString();
