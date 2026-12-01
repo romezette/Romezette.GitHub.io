@@ -122,7 +122,7 @@
   .tile-emoji{font-size:clamp(19px,5.2vw,30px); line-height:1; filter:drop-shadow(0 0 6px var(--tc)); pointer-events:none;}
   .tile-img{width:96%; max-width:48px; height:auto; pointer-events:none; filter:drop-shadow(0 0 6px rgba(255,49,49,.65));}
   .legend-img{height:15px; width:auto;}
-  .story-logo{display:block; width:min(250px,72vw); height:auto; margin:12px auto 2px; filter:drop-shadow(0 0 14px rgba(255,49,49,.45));}
+  .story-logo{display:block; width:min(240px,72vw); height:auto; margin:12px auto 2px; filter:drop-shadow(0 0 14px rgba(212,175,55,.5));}
   .tile-name{font-size:7px; letter-spacing:.08em; font-weight:900; pointer-events:none;}
   .tile-tag{position:absolute; top:3px; right:4px; font-size:6px; font-weight:900; letter-spacing:.08em; pointer-events:none;}
   .tile.selected{transform:translateY(-5px) scale(1.08); box-shadow:0 0 0 3px var(--gold), 0 0 24px var(--gold); z-index:2;}
@@ -391,7 +391,7 @@
     <h3 id="storyKicker">LEVEL 1</h3>
     <h2 id="storyTitle">The Bedroom Studio</h2>
     <p id="storyText"></p>
-    <img class="story-logo" id="storyLogo" alt="The Streets" hidden>
+    <img class="story-logo" id="storyLogo" alt="No Rush'n" hidden>
     <div class="reward-box"><span>🎁 WHAT YOU GET</span><strong id="storyReward"></strong></div>
     <div class="final-meta"><span id="storyMoves"></span><span id="storyTarget"></span></div>
     <button class="btn primary big" id="storyStartBtn">▶ Hit the Board</button>
@@ -523,6 +523,7 @@ const ALBUM = [
 const WIN_CLIP_URL = "media/win-clip.mp3.b64.txt";
 const STREETS_LOGO_URL = "media/streets-logo.png.b64.txt";
 const STREETS_SPARKLE_URL = "media/streets-logo-sparkle.png.b64.txt";
+const NORUSHN_LOGO_URL = "media/norushn-logo.png.b64.txt";
 /* The media cache MUST be declared before the first top-level
    mediaBlobURL() calls below — a const used before its line runs
    throws and kills the whole script (that bug froze the game on
@@ -536,7 +537,15 @@ mediaBlobURL(STREETS_LOGO_URL, "image/png").then(u => {
 }).catch(() => {});
 mediaBlobURL(STREETS_SPARKLE_URL, "image/png").then(u => {
   streetsSparkleURL = u;
-  const sl = $("storyLogo"); if (sl) sl.src = u;
+}).catch(() => {});
+/* The gold NO RUSH'N wordmark sits on EVERY level's story card, in the
+   slot where The Streets sparkle used to appear on Level 4 only
+   (Rome's call, Dec 1). */
+let norushnLogoURL = null;
+mediaBlobURL(NORUSHN_LOGO_URL, "image/png").then(u => {
+  norushnLogoURL = u;
+  const sl = $("storyLogo");
+  if (sl){ sl.src = u; if (!$("storyOverlay").hidden) sl.hidden = false; }
 }).catch(() => {});
 // Level open-screen stills: a frame from each level's winner video.
 const stillURLs = {};
@@ -1364,7 +1373,7 @@ function showStoryCard(){
   $("storyKicker").textContent = "LEVEL " + L.n + " OF 10 — WHOWANTSUM RECORDS";
   $("storyTitle").textContent = L.name;
   $("storyText").textContent = L.story;
-  const sl = $("storyLogo"); if (sl) sl.hidden = !(L.n === 4 && streetsSparkleURL);
+  const sl = $("storyLogo"); if (sl){ if (norushnLogoURL) sl.src = norushnLogoURL; sl.hidden = !norushnLogoURL; }
   $("storyReward").textContent = L.reward;
   $("storyMoves").textContent = "🎯 " + L.moves + " moves";
   $("storyTarget").textContent = "🏆 Hit target: " + L.target.toLocaleString();
