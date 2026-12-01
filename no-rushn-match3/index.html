@@ -520,12 +520,16 @@ const ALBUM = [
 ];
 const WIN_CLIP_URL = "media/win-clip.mp3.b64.txt";
 const STREETS_LOGO_URL = "media/streets-logo.png.b64.txt";
-let streetsLogoURL = null;
+const STREETS_SPARKLE_URL = "media/streets-logo-sparkle.png.b64.txt";
+let streetsLogoURL = null, streetsSparkleURL = null;
 mediaBlobURL(STREETS_LOGO_URL, "image/png").then(u => {
   streetsLogoURL = u;
-  const sl = $("storyLogo"); if (sl) sl.src = u;
   try { renderLegend(); } catch(e){}
   try { if (typeof board !== "undefined" && board && board.length) renderBoard(); } catch(e){}
+}).catch(() => {});
+mediaBlobURL(STREETS_SPARKLE_URL, "image/png").then(u => {
+  streetsSparkleURL = u;
+  const sl = $("storyLogo"); if (sl) sl.src = u;
 }).catch(() => {});
 
 /* Decode a base64-text media file (same folder tree as this page) into
@@ -1341,7 +1345,7 @@ function showStoryCard(){
   $("storyKicker").textContent = "LEVEL " + L.n + " OF 10 — WHOWANTSUM RECORDS";
   $("storyTitle").textContent = L.name;
   $("storyText").textContent = L.story;
-  const sl = $("storyLogo"); if (sl) sl.hidden = !(L.n === 4 && streetsLogoURL);
+  const sl = $("storyLogo"); if (sl) sl.hidden = !(L.n === 4 && streetsSparkleURL);
   $("storyReward").textContent = L.reward;
   $("storyMoves").textContent = "🎯 " + L.moves + " moves";
   $("storyTarget").textContent = "🏆 Hit target: " + L.target.toLocaleString();
