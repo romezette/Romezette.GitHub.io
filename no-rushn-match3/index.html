@@ -351,7 +351,8 @@
 
   <!-- Mini player -->
   <section class="mini-player" aria-label="NO RUSH'N track player">
-    <audio id="trackAudio" src="https://muse.ai/files/1426707367185668/1945846749727831/hd5gfk43v2qp7i6kv13q9h81/02-no-rushn.mp3" preload="metadata"></audio>
+    <audio id="trackAudio" preload="metadata"></audio>
+    <audio id="winAudio" loop preload="none"></audio>
     <div class="mini-player-inner">
       <div class="now-playing">
         <span class="disc-icon" id="discIcon">💿</span>
@@ -444,28 +445,49 @@
 
 /* ---------------------------------------------------------------------
    WIN VIDEO MAP — one celebration video per level.
-   >>> To add a level's video later, paste its URL into that level's
-   >>> slot below. NOTHING else needs to change. Empty slots ("")
-   >>> automatically fall back to the Level 10 WhoWantSum video.
+   >>> Videos live BESIDE the page in media/ as base64 text files (the
+   >>> site host serves text only) and are decoded to playable Blob
+   >>> URLs at runtime by mediaBlobURL(). To swap a level's video,
+   >>> replace its media/level-XX.mp4.b64.txt file. NOTHING else
+   >>> needs to change. Empty slots fall back to the Level 10 film.
    --------------------------------------------------------------------- */
 const LEVEL_VIDEOS = {
-  1: "https://muse.ai/files/1426707367185668/1177266081544410/t5ie134b4jq1iw9g0wa9wyln/level-01-bedroom-studio-web.mp4",
-  2: "https://muse.ai/files/1426707367185668/1163861379563748/by9ppyv29u52kqkuo1xzg219/level-02-first-pressing-web.mp4",
-  3: "https://muse.ai/files/1426707367185668/1474564268147039/wk4hlfwsdbbnu4uh5gw88cjr/level-03-street-team-web.mp4",
-  4: "https://muse.ai/files/1426707367185668/1163433349533613/o66z5sx489bpozbequ951d8k/level-04-radio-spin-web.mp4",
-  5: "https://muse.ai/files/1426707367185668/1342365391296516/xffr10nlbknuz0l3zbsulbw0/level-05-sit-down-web.mp4",
-  6: "https://muse.ai/files/1426707367185668/2271265426751599/b6cyg6uxdw5gow72dtnvljc3/level-06-investment-web.mp4",
-  7: "",
-  8: "",
-  9: "",
-  10: "https://muse.ai/files/1426707367185668/2377608949705863/n8hrvy312c6d8nul9regvs8y/whowantsum-win-video-web.mp4"
+  1: "media/level-01.mp4.b64.txt",
+  2: "media/level-02.mp4.b64.txt",
+  3: "media/level-03.mp4.b64.txt",
+  4: "media/level-04.mp4.b64.txt",
+  5: "media/level-05.mp4.b64.txt",
+  6: "media/level-06.mp4.b64.txt",
+  7: "media/level-07.mp4.b64.txt",
+  8: "media/level-08.mp4.b64.txt",
+  9: "media/level-09.mp4.b64.txt",
+  10: "media/level-10.mp4.b64.txt"
 };
 /* Fallback win video (the delivered WhoWantSum Records 3D logo film). */
 const WIN_VIDEO_FALLBACK = LEVEL_VIDEOS[10];
 function winVideoFor(level){ return LEVEL_VIDEOS[level] || WIN_VIDEO_FALLBACK; }
 
-/* The No Rush'n track (audio bed for the player AND every win screen). */
-const TRACK_URL = "https://muse.ai/files/1426707367185668/1945846749727831/hd5gfk43v2qp7i6kv13q9h81/02-no-rushn.mp3";
+/* The No Rush'n track (the music player's song) and the WIN CLIP —
+   the first 12 seconds of No Rush'n, the drop where Romezette says
+   "No rushn. Take your time…" — which plays under EVERY win video. */
+const TRACK_URL = "media/no-rushn.mp3.b64.txt";
+const WIN_CLIP_URL = "media/win-clip.mp3.b64.txt";
+
+/* Decode a base64-text media file (same folder tree as this page) into
+   a playable Blob URL. Fetched once per file, then cached. */
+const _mediaCache = {};
+function mediaBlobURL(path, mime){
+  if (_mediaCache[path]) return _mediaCache[path];
+  _mediaCache[path] = fetch(path)
+    .then(r => { if (!r.ok) throw new Error("media fetch failed: " + path); return r.text(); })
+    .then(t => {
+      const bin = atob(t.replace(/\s+/g, ""));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    });
+  return _mediaCache[path];
+}
 
 /* ---------------- Tile types ----------------
    special: null | "gold" (Golden CD, row clear) | "panther" (3x3 bomb) */
@@ -578,15 +600,39 @@ function refreshPlayerUI(){
   $("discIcon").classList.toggle("spinning", playing);
   $("muteBtn").textContent = (muted || audio.volume === 0) ? "🔇" : "🔊";
 }
+let trackReady = null;
+function ensureTrack(){
+  if (!trackReady) trackReady = mediaBlobURL(TRACK_URL, "audio/mpeg").then(u => { audio.src = u; });
+  return trackReady;
+}
 function playTrack(){
-  audio.play().then(()=>{ $("trackError").style.display = "none"; refreshPlayerUI(); })
-              .catch(()=>{ $("trackError").style.display = "block"; refreshPlayerUI(); });
+  ensureTrack()
+    .then(() => audio.play())
+    .then(()=>{ $("trackError").style.display = "none"; refreshPlayerUI(); })
+    .catch(()=>{ $("trackError").style.display = "block"; refreshPlayerUI(); });
+}
+/* ---- WIN CLIP — the first 12 seconds of No Rush'n (the drop, "No
+   rushn. Take your time…"), looped under every win video. While it
+   plays, the main track steps aside; when the win screen closes, the
+   main track resumes if it was playing. ---- */
+const winAudio = $("winAudio");
+let winClipReady = null, mainWasPlaying = false;
+function playWinClip(){
+  mainWasPlaying = !audio.paused && !audio.ended;
+  if (mainWasPlaying) audio.pause();
+  winAudio.volume = audio.volume; winAudio.muted = muted;
+  if (!winClipReady) winClipReady = mediaBlobURL(WIN_CLIP_URL, "audio/mpeg").then(u => { winAudio.src = u; });
+  winClipReady.then(() => { try { winAudio.currentTime = 0; } catch(e){} const p = winAudio.play(); if (p) p.catch(() => {}); }).catch(() => {});
+}
+function stopWinClip(){
+  try { winAudio.pause(); } catch(e){}
+  if (mainWasPlaying){ mainWasPlaying = false; playTrack(); }
 }
 $("playBtn").addEventListener("click", () => { if (audio.paused) playTrack(); else { audio.pause(); refreshPlayerUI(); } });
 $("restartTrackBtn").addEventListener("click", () => { audio.currentTime = 0; playTrack(); });
-$("volumeSlider").addEventListener("input", e => { audio.volume = e.target.value/100; if (audio.volume > 0) muted = false; refreshPlayerUI(); });
+$("volumeSlider").addEventListener("input", e => { audio.volume = e.target.value/100; winAudio.volume = audio.volume; if (audio.volume > 0) muted = false; refreshPlayerUI(); });
 $("muteBtn").addEventListener("click", () => {
-  muted = !muted; audio.muted = muted; refreshPlayerUI();
+  muted = !muted; audio.muted = muted; winAudio.muted = muted; refreshPlayerUI();
 });
 audio.addEventListener("timeupdate", () => {
   $("timeNow").textContent = fmtTime(audio.currentTime);
@@ -1037,6 +1083,7 @@ boardEl.addEventListener("pointercancel", () => { dragStart = null; });
 function hideAllOverlays(){
   ["storyOverlay","winOverlay","loseOverlay","levelsOverlay"].forEach(id => $(id).hidden = true);
   const v = $("winVideo"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+  stopWinClip();
 }
 function startLevel(idx, showStory){
   levelIdx = idx;
@@ -1083,11 +1130,12 @@ function endLevel(){
     $("winBestMeta").textContent = "⭐ Best: " + Math.max(prevBest, score).toLocaleString();
     $("winNextBtn").style.display = L.n === 10 ? "none" : "";
     const v = $("winVideo");
-    v.src = winVideoFor(L.n);
     v.muted = true; v.loop = true;
     $("winOverlay").hidden = false;
-    const pv = v.play(); if (pv) pv.catch(() => {});
-    playTrack(); // No Rush'n under the video — the song is the bed
+    mediaBlobURL(winVideoFor(L.n), "video/mp4")
+      .then(u => { v.src = u; const pv = v.play(); if (pv) pv.catch(() => {}); })
+      .catch(() => {});
+    playWinClip(); // the first-12-seconds drop under the video, every level
   } else {
     persist();
     $("loseScore").textContent = score.toLocaleString();
