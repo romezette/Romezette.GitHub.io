@@ -674,9 +674,9 @@ function playTrack(quiet){
 }
 function skipNext(){ loadTrack(trackIdx + 1).then(() => playTrack()).catch(() => { $("trackError").style.display = "block"; }); }
 function skipPrev(){
-  // Standard player behavior: deep into a song, "back" restarts it;
-  // near the top, it goes to the previous track.
-  if (audio.currentTime > 3){ audio.currentTime = 0; playTrack(); return; }
+  // Rome's word: the back button brings the last song back — always
+  // the previous track, no restart-threshold games. (Restarting the
+  // current song is still one drag of the progress line to 0.)
   loadTrack(trackIdx - 1).then(() => playTrack()).catch(() => { $("trackError").style.display = "block"; });
 }
 /* ---- WIN CLIP — the first 12 seconds of No Rush'n (the drop, "No
