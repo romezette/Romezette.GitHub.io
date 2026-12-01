@@ -210,6 +210,7 @@
   }
   .player-btn.play-btn{background:linear-gradient(135deg,var(--gold),#f59e0b); color:#231200; border:0; width:38px;}
   .progress-slider{flex:1; min-width:0; accent-color:var(--gold); cursor:pointer;}
+  .vol-slider{width:54px; flex:0 0 auto; accent-color:var(--gold); cursor:pointer;}
   .bar-time{font-size:10px; font-weight:800; color:var(--muted); flex:0 0 auto;}
   .track-error{margin:8px 0 0; color:#fda4af; font-size:11px; line-height:1.4; display:none;}
 
@@ -365,13 +366,14 @@
     <audio id="winAudio" loop preload="none"></audio>
     <div class="mini-player-inner">
       <span class="disc-icon" id="discIcon">💿</span>
-      <button type="button" class="player-btn play-btn" id="playBtn" aria-label="Play or pause the track">▶</button>
-      <button type="button" class="player-btn" id="restartTrackBtn" aria-label="Restart the track">⏮</button>
+      <button type="button" class="player-btn" id="prevBtn" aria-label="Previous track">⏮</button>
+      <button type="button" class="player-btn play-btn" id="playBtn" aria-label="Play or pause the album">▶</button>
+      <button type="button" class="player-btn" id="nextBtn" aria-label="Next track">⏭</button>
       <span class="bar-time" id="timeNow">0:00</span>
       <input type="range" class="progress-slider" id="progressSlider" min="0" max="1000" step="1" value="0" aria-label="Seek track">
       <span class="bar-time" id="timeTotal">0:00</span>
       <span class="play-state" id="playState" hidden>PAUSED</span>
-      <input type="range" id="volumeSlider" min="0" max="100" value="80" aria-label="Track volume" hidden>
+      <input type="range" class="vol-slider" id="volumeSlider" min="0" max="100" value="50" aria-label="Volume">
     </div>
     <p class="track-error" id="trackError">That track link could not play. Check your connection and tap Play again.</p>
   </section>
@@ -433,8 +435,8 @@
     <h2>Sound &amp; Player</h2>
     <div class="settings-block">
       <h3>SOUND</h3>
-      <div class="settings-row"><span>🎵 Music — No Rush'n</span><button class="btn" id="musicToggleBtn">🔊 ON</button></div>
-      <label class="settings-row"><span>Music volume</span><input type="range" id="musicVol" min="0" max="100" value="80"></label>
+      <div class="settings-row"><span>🎵 Music — NO RUSH'N, the album</span><button class="btn" id="musicToggleBtn">🔊 ON</button></div>
+      <label class="settings-row"><span>Music volume</span><input type="range" id="musicVol" min="0" max="100" value="50"></label>
       <div class="settings-row"><span>✨ Sound effects</span><button class="btn" id="sfxToggleBtn">🔊 ON</button></div>
       <label class="settings-row"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" value="80"></label>
     </div>
@@ -497,7 +499,21 @@ function winVideoFor(level){ return LEVEL_VIDEOS[level] || WIN_VIDEO_FALLBACK; }
 /* The No Rush'n track (the music player's song) and the WIN CLIP —
    the first 12 seconds of No Rush'n, the drop where Romezette says
    "No rushn. Take your time…" — which plays under EVERY win video. */
-const TRACK_URL = "media/no-rushn.mp3.b64.txt";
+/* The full NO RUSH'N album (8 tracks, official order) — the player
+   runs it nonstop: track to track, last one wraps back to the first.
+   Tracks 7 and 8 are stored as two base64 halves (host push limits)
+   and rejoined by mediaBlobURLParts before decoding. Track 2 reuses
+   the original title-track file. */
+const ALBUM = [
+  { title:"Thru My City",   parts:["media/album-01.mp3.b64.txt"] },
+  { title:"No Rush'n",      parts:["media/no-rushn.mp3.b64.txt"] },
+  { title:"The Plot",       parts:["media/album-03.mp3.b64.txt"] },
+  { title:"Ain't My Fault", parts:["media/album-04.mp3.b64.txt"] },
+  { title:"Can't Turn Back",parts:["media/album-05.mp3.b64.txt"] },
+  { title:"Bar Rescue",     parts:["media/album-06.mp3.b64.txt"] },
+  { title:"2 Solid",        parts:["media/album-07-a.mp3.b64.txt", "media/album-07-b.mp3.b64.txt"] },
+  { title:"Happiness",      parts:["media/album-08-a.mp3.b64.txt", "media/album-08-b.mp3.b64.txt"] }
+];
 const WIN_CLIP_URL = "media/win-clip.mp3.b64.txt";
 
 /* Decode a base64-text media file (same folder tree as this page) into
@@ -514,6 +530,19 @@ function mediaBlobURL(path, mime){
       return URL.createObjectURL(new Blob([bytes], { type: mime }));
     });
   return _mediaCache[path];
+}
+/* Same decode for a file stored as several base64-text parts. */
+function mediaBlobURLParts(parts, mime){
+  const key = parts.join("+");
+  if (_mediaCache[key]) return _mediaCache[key];
+  _mediaCache[key] = Promise.all(parts.map(p => fetch(p).then(r => { if (!r.ok) throw new Error("media fetch failed: " + p); return r.text(); })))
+    .then(chunks => {
+      const bin = atob(chunks.join("").replace(/\s+/g, ""));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    });
+  return _mediaCache[key];
 }
 
 /* ---------------- Tile types ----------------
@@ -627,17 +656,28 @@ function refreshPlayerUI(){
   $("discIcon").classList.toggle("spinning", playing);
   $("muteBtn").textContent = (muted || audio.volume === 0) ? "🔇" : "🔊";
 }
-let trackReady = null;
-function ensureTrack(){
-  if (!trackReady) trackReady = mediaBlobURL(TRACK_URL, "audio/mpeg").then(u => { audio.src = u; });
-  return trackReady;
+/* ---- Album engine: one <audio> element, tracks loaded on demand.
+   A track that ends rolls straight into the next; after Happiness it
+   wraps back to Thru My City — the album plays nonstop. ---- */
+let trackIdx = 0;
+function loadTrack(i){
+  trackIdx = ((i % ALBUM.length) + ALBUM.length) % ALBUM.length;
+  return mediaBlobURLParts(ALBUM[trackIdx].parts, "audio/mpeg").then(u => { audio.src = u; });
 }
 function playTrack(quiet){
   if (!prefs.musicOn) return;
-  ensureTrack()
+  const ready = audio.src ? Promise.resolve() : loadTrack(trackIdx);
+  ready
     .then(() => audio.play())
     .then(()=>{ $("trackError").style.display = "none"; refreshPlayerUI(); })
     .catch(()=>{ if (!quiet) $("trackError").style.display = "block"; refreshPlayerUI(); });
+}
+function skipNext(){ loadTrack(trackIdx + 1).then(() => playTrack()).catch(() => { $("trackError").style.display = "block"; }); }
+function skipPrev(){
+  // Standard player behavior: deep into a song, "back" restarts it;
+  // near the top, it goes to the previous track.
+  if (audio.currentTime > 3){ audio.currentTime = 0; playTrack(); return; }
+  loadTrack(trackIdx - 1).then(() => playTrack()).catch(() => { $("trackError").style.display = "block"; });
 }
 /* ---- WIN CLIP — the first 12 seconds of No Rush'n (the drop, "No
    rushn. Take your time…"), looped under every win video. While it
@@ -672,7 +712,9 @@ function stopWinClip(){
   if (mainWasPlaying){ mainWasPlaying = false; playTrack(); }
 }
 $("playBtn").addEventListener("click", () => { if (audio.paused) playTrack(); else { audio.pause(); refreshPlayerUI(); } });
-$("restartTrackBtn").addEventListener("click", () => { audio.currentTime = 0; playTrack(); });
+$("prevBtn").addEventListener("click", skipPrev);
+$("nextBtn").addEventListener("click", skipNext);
+audio.addEventListener("ended", () => { skipNext(); });
 $("volumeSlider").addEventListener("input", e => { audio.volume = e.target.value/100; winAudio.volume = audio.volume; prefs.musicVol = audio.volume; savePrefs(); if (audio.volume > 0 && !prefs.musicOn) setMusicOn(true); refreshPlayerUI(); });
 $("muteBtn").addEventListener("click", () => { setMusicOn(!prefs.musicOn); });
 audio.addEventListener("timeupdate", () => {
@@ -694,8 +736,11 @@ $("progressSlider").addEventListener("input", e => { if (audio.duration) audio.c
    - Music and sound effects each have their OWN speaker switch and
      volume, both living in the Settings panel.
    ===================================================================== */
-const PREFS_KEY = "norushn-prefs-v1";
-const prefs = { musicOn:true, musicVol:0.8, sfxOn:true, sfxVol:0.8, name:"", email:"" };
+/* v2 (Dec 1): Rome's call — the music comes on at HALF volume now
+   (0.5), smooth, and the player runs the whole album. The version
+   bump makes every phone pick up the new halfway default. */
+const PREFS_KEY = "norushn-prefs-v2";
+const prefs = { musicOn:true, musicVol:0.5, sfxOn:true, sfxVol:0.8, name:"", email:"" };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch(e){}
 function savePrefs(){ try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch(e){} }
 
