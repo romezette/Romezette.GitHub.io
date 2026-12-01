@@ -23,7 +23,7 @@
   /* ---------- App shell / background ---------- */
   .app-shell{
     min-height:100vh; position:relative; overflow-x:clip;
-    padding-bottom:196px;
+    padding-bottom:64px;
     background:
       radial-gradient(circle at 15% 5%, #2a2100 0, transparent 38%),
       radial-gradient(circle at 90% 25%, #3a2a00 0, transparent 30%),
@@ -187,12 +187,14 @@
     position:fixed; left:0; right:0; bottom:0; z-index:45; background:#000;
     border-top:2px solid var(--gold); box-shadow:0 -12px 40px #000c, 0 0 28px #facc1533;
   }
-  .mini-player-inner{width:min(100%,560px); margin:0 auto; padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));}
-  .now-playing{display:flex; align-items:center; gap:10px; min-width:0;}
+  /* Slim one-row bar (Rome, Dec 1): no titles, no words — just the
+     disc, play/restart icons, a thin progress line and the time, so
+     the play screen stays uninterrupted. Volume lives in Settings. */
+  .mini-player-inner{width:min(100%,560px); margin:0 auto; padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px)); display:flex; align-items:center; gap:8px;}
   .disc-icon{
-    width:40px; height:40px; flex:0 0 auto; border-radius:50%;
+    width:26px; height:26px; flex:0 0 auto; border-radius:50%;
     background:linear-gradient(135deg,#fff7ad,var(--gold)); color:#1a1200;
-    display:grid; place-items:center; border:1px solid #fff3b0; font-size:19px;
+    display:grid; place-items:center; border:1px solid #fff3b0; font-size:13px;
   }
   .disc-icon.spinning{animation:spinDisc 2.6s linear infinite;}
   @keyframes spinDisc{to{transform:rotate(360deg);}}
@@ -201,16 +203,14 @@
   .now-text span{font-size:11px; color:var(--muted);}
   .play-state{flex:0 0 auto; font-size:10px; font-weight:1000; letter-spacing:.12em; color:#1a1200; background:var(--gold); border-radius:99px; padding:5px 8px;}
   .play-state.playing{background:#22c55e; color:#04120a;}
-  .player-controls{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px;}
   .player-btn{
-    min-height:44px; border:1px solid var(--gold); background:#171300; color:var(--text);
-    border-radius:12px; padding:8px 11px; display:flex; align-items:center; justify-content:center; gap:6px;
-    font-weight:900; font-size:12px; flex:0 0 auto;
+    min-height:34px; border:1px solid var(--gold); background:#171300; color:var(--text);
+    border-radius:10px; padding:4px 8px; display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:13px; flex:0 0 auto;
   }
-  .player-btn.play-btn{background:linear-gradient(135deg,var(--gold),#f59e0b); color:#231200; border:0; min-width:92px;}
-  .volume-control{display:flex; align-items:center; gap:8px; flex:1; min-width:140px; color:var(--gold-soft); font-size:11px; font-weight:900;}
-  .volume-control input,.progress-slider{flex:1; min-width:0; accent-color:var(--gold); cursor:pointer;}
-  .progress-row{display:flex; align-items:center; gap:8px; margin-top:9px; color:var(--muted); font-size:11px; font-weight:800;}
+  .player-btn.play-btn{background:linear-gradient(135deg,var(--gold),#f59e0b); color:#231200; border:0; width:38px;}
+  .progress-slider{flex:1; min-width:0; accent-color:var(--gold); cursor:pointer;}
+  .bar-time{font-size:10px; font-weight:800; color:var(--muted); flex:0 0 auto;}
   .track-error{margin:8px 0 0; color:#fda4af; font-size:11px; line-height:1.4; display:none;}
 
   /* ---------- Overlays: story card / win / lose / level select ---------- */
@@ -364,26 +364,16 @@
     <audio id="trackAudio" preload="metadata"></audio>
     <audio id="winAudio" loop preload="none"></audio>
     <div class="mini-player-inner">
-      <div class="now-playing">
-        <span class="disc-icon" id="discIcon">💿</span>
-        <div class="now-text">
-          <strong>NOW PLAYING: NO RUSH'N — Romezette</strong>
-          <span>PantherLyfe Ent. Presents • WhoWantSum Records</span>
-        </div>
-        <span class="play-state" id="playState">PAUSED</span>
-      </div>
-      <p class="track-error" id="trackError">That track link could not play. Check your connection and tap Play again.</p>
-      <div class="player-controls">
-        <button type="button" class="player-btn play-btn" id="playBtn">▶ <span>Play</span></button>
-        <button type="button" class="player-btn" id="restartTrackBtn">⏮ <span>Restart</span></button>
-        <label class="volume-control"><span>🔊 Volume</span><input type="range" id="volumeSlider" min="0" max="100" value="80" aria-label="Track volume"></label>
-      </div>
-      <div class="progress-row">
-        <span id="timeNow">0:00</span>
-        <input type="range" class="progress-slider" id="progressSlider" min="0" max="1000" step="1" value="0" aria-label="Seek track">
-        <span id="timeTotal">0:00</span>
-      </div>
+      <span class="disc-icon" id="discIcon">💿</span>
+      <button type="button" class="player-btn play-btn" id="playBtn" aria-label="Play or pause the track">▶</button>
+      <button type="button" class="player-btn" id="restartTrackBtn" aria-label="Restart the track">⏮</button>
+      <span class="bar-time" id="timeNow">0:00</span>
+      <input type="range" class="progress-slider" id="progressSlider" min="0" max="1000" step="1" value="0" aria-label="Seek track">
+      <span class="bar-time" id="timeTotal">0:00</span>
+      <span class="play-state" id="playState" hidden>PAUSED</span>
+      <input type="range" id="volumeSlider" min="0" max="100" value="80" aria-label="Track volume" hidden>
     </div>
+    <p class="track-error" id="trackError">That track link could not play. Check your connection and tap Play again.</p>
   </section>
 </div>
 
@@ -539,52 +529,52 @@ const TILE_TYPES = {
 const BASE_TILES = ["single","verse","hook","mix"];       // Level 1 — bedroom only
 
 /* ---------------- Level table ----------------
-   Moves / targets scale up from L1 (15 moves / 900):
-   targets roughly +30–35% per level while moves grow slowly, with the
-   ladder's move bonuses baked in (L3 Street Team +3, L9 Empire +5) and
-   scoring help arriving on schedule (L2 gold x2, L6 all x1.5, L8 chain
-   bonuses, L9 more Panthers) so every target stays reachable.        */
+   Move ladder per Rome (Dec 1 call): short and runnable — 8 moves on
+   L1, 10 on L2, climbing one or two a level to a 20-move cap on L10.
+   Targets scaled down in proportion so every board stays beatable in
+   its move count (scoring help still arrives on schedule: L2 gold x2,
+   L6 all x1.5, L8 chain bonuses, L9 more Panthers).                  */
 const LEVELS = [
-  { n:1, name:"The Bedroom Studio", emoji:"🛏️", moves:15, target:900,
+  { n:1, name:"The Bedroom Studio", emoji:"🛏️", moves:8, target:500,
     tiles:BASE_TILES,
     story:"A mic, a laptop, and a dream in a Houston bedroom. WhoWantSum Records is just you — a little small outfit with big ears and no budget. Every match is a record you make yourself.",
-    reward:"The board itself: Singles, Verses, Hooks and Mixes — the four things you can make in a bedroom. 15 moves to hit 900." },
-  { n:2, name:"First Pressing", emoji:"💿", moves:16, target:1250,
+    reward:"The board itself: Singles, Verses, Hooks and Mixes — the four things you can make in a bedroom. 8 moves to hit 500." },
+  { n:2, name:"First Pressing", emoji:"💿", moves:10, target:800,
     tiles:BASE_TILES,
     story:"Your records actually get pressed. Crates of your own vinyl in the trunk — you're not burning CDs one at a time anymore.",
     reward:"Golden CDs pay DOUBLE. Forge one with any match of 4, then tap it or match it to clear a whole row at double value." },
-  { n:3, name:"The Street Team", emoji:"📣", moves:19, target:1600,
+  { n:3, name:"The Street Team", emoji:"📣", moves:12, target:1000,
     tiles:BASE_TILES,
     story:"Flyers on poles, CDs in barbershops, your name in group chats you never started. The streets have a team now — and the team is yours.",
-    reward:"+3 MOVES every level from here on (19 this level). More hands, more time on the clock." },
-  { n:4, name:"First Radio Spin", emoji:"📻", moves:19, target:2050,
+    reward:"More hands, more time on the clock: the move count climbs every level from here — 12 now, all the way up to 20 at the top." },
+  { n:4, name:"First Radio Spin", emoji:"📻", moves:13, target:1400,
     tiles:[...BASE_TILES, "streets"],
     story:"A DJ takes a chance and your song comes out of somebody else's radio. Then every radio. Your name is running through the streets now.",
     reward:"NEW TILE: 🛣️ The Streets joins the board. The Panther Meter fills FASTER, and Verses count DOUBLE toward it." },
-  { n:5, name:"THE SIT-DOWN", emoji:"🐆", moves:20, target:2600,
+  { n:5, name:"THE SIT-DOWN", emoji:"🐆", moves:14, target:1800,
     tiles:[...BASE_TILES, "streets"],
     story:"The call comes in. PantherLyfe Global Ent. has been watching the little outfit that won't quit — and they want a meeting. You walk in with your numbers. You walk out with believers.",
     reward:"PantherLyfe is watching now: PANTHER ROAR pays +750 (up from +500) for the rest of the game. Their belief is worth money." },
-  { n:6, name:"The Investment", emoji:"💰", moves:20, target:3300,
+  { n:6, name:"The Investment", emoji:"💰", moves:15, target:2400,
     tiles:[...BASE_TILES, "streets"],
     story:"The check clears. PantherLyfe Global Ent. is officially invested in WhoWantSum Records — real studio time, real promo, real muscle behind your hustle.",
     reward:"ALL SCORES ×1.5. Every match, bomb and roar pays half again as much. Their money behind your hustle." },
-  { n:7, name:"Distribution", emoji:"🌐", moves:21, target:4100,
+  { n:7, name:"Distribution", emoji:"🌐", moves:16, target:3000,
     tiles:[...BASE_TILES, "streets"],
     story:"Your music is everywhere now — every platform, every city, one tap away. The little outfit ships like a major.",
     reward:"Hint & Shuffle become FREE POWER PLAYS (they cost 30 points before this level). Use them whenever — the machine works for you now." },
-  { n:8, name:"The Tour", emoji:"🚌", moves:21, target:5000,
+  { n:8, name:"The Tour", emoji:"🚌", moves:17, target:3800,
     tiles:[...BASE_TILES, "streets", "classic"],
     story:"City to city, stage to stage. The crowds already know the words — because by now, you've made songs that never left.",
     reward:"NEW TILE: 📀 The Classic joins the board. COMBO CHAINS pay bonus show money: every cascade level past the first adds +50 × chain depth." },
-  { n:9, name:"The Empire Grows", emoji:"🏙️", moves:26, target:6200,
+  { n:9, name:"The Empire Grows", emoji:"🏙️", moves:18, target:4300,
     tiles:[...BASE_TILES, "streets", "classic"],
     story:"Second investment. Bigger building, bigger team, your logo in lights. PantherLyfe's bet on WhoWantSum is the story everybody tells now.",
-    reward:"+5 MOVES (26 this level), and Panther tiles drop MORE OFTEN — match-4s can summon Panthers, and Panthers fall from the sky on refills." },
-  { n:10, name:"EMPIRE", emoji:"👑", moves:26, target:7800,
+    reward:"18 MOVES this level, and Panther tiles drop MORE OFTEN — match-4s can summon Panthers, and Panthers fall from the sky on refills." },
+  { n:10, name:"EMPIRE", emoji:"👑", moves:20, target:5600,
     tiles:[...BASE_TILES, "streets", "classic"],
     story:"This is the top of the ladder: WhoWantSum Records, built from a bedroom, backed by PantherLyfe Global Ent., running the city. One last board for the crown.",
-    reward:"Everything you've earned, all at once. Beat 7,800 and the EMPIRE finale is yours — the full winner's moment. No rush'n." }
+    reward:"Everything you've earned, all at once. Beat 5,600 and the EMPIRE finale is yours — the full winner's moment. No rush'n." }
 ];
 
 /* ---------------- Persistent progress (guarded) ----------------
@@ -633,7 +623,7 @@ function refreshPlayerUI(){
   const playing = !audio.paused && !audio.ended;
   $("playState").textContent = playing ? "PLAYING" : "PAUSED";
   $("playState").classList.toggle("playing", playing);
-  $("playBtn").innerHTML = playing ? "⏸ <span>Pause</span>" : "▶ <span>Play</span>";
+  $("playBtn").textContent = playing ? "⏸" : "▶";
   $("discIcon").classList.toggle("spinning", playing);
   $("muteBtn").textContent = (muted || audio.volume === 0) ? "🔇" : "🔊";
 }
