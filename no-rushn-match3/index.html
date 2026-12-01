@@ -39,10 +39,8 @@
   .top{display:flex; align-items:flex-start; justify-content:space-between; padding:14px 2px 10px;}
   .brand{display:flex; gap:11px; align-items:center; min-width:0;}
   .logo{
-    width:52px; height:52px; border-radius:14px; flex:0 0 auto;
-    background:linear-gradient(135deg,#fff7ad,var(--gold),var(--gold-deep));
-    display:grid; place-items:center; font-size:29px;
-    box-shadow:0 8px 30px #facc1588; border:1px solid #fff3b0;
+    width:118px; height:auto; flex:0 0 auto; display:block;
+    filter:drop-shadow(0 4px 14px rgba(212,175,55,.45));
   }
   .eyebrow{margin:0 0 3px; color:var(--gold); font-size:10px; letter-spacing:.22em; font-weight:900;}
   .brand h1{margin:0; font-size:clamp(27px,7vw,38px); line-height:.95; letter-spacing:-.03em; color:var(--gold-soft); text-shadow:0 0 22px #facc1555;}
@@ -305,7 +303,7 @@
   <main class="game">
     <header class="top">
       <div class="brand">
-        <div class="logo" aria-hidden="true">🐆</div>
+        <img class="logo" id="brandLogo" alt="No Rush'n" hidden>
         <div>
           <p class="eyebrow">PANTHERLYFE ENT. PRESENTS</p>
           <h1>NO <span>RUSH'N</span></h1>
@@ -546,6 +544,8 @@ mediaBlobURL(NORUSHN_LOGO_URL, "image/png").then(u => {
   norushnLogoURL = u;
   const sl = $("storyLogo");
   if (sl){ sl.src = u; if (!$("storyOverlay").hidden) sl.hidden = false; }
+  const bl = $("brandLogo");
+  if (bl){ bl.src = u; bl.hidden = false; }
 }).catch(() => {});
 // Level open-screen stills: a frame from each level's winner video.
 const stillURLs = {};
