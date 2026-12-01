@@ -275,6 +275,15 @@
     .hud-stat strong{font-size:15px;}
   }
 </style>
+<style>
+.settings-block{ text-align:left; margin:14px 0; padding:12px 14px; border:1px solid #8a6d1f; border-radius:12px; background:#141005; }
+.settings-block h3{ margin:2px 0 8px; font-size:13px; letter-spacing:2px; color:#ffd700; }
+.settings-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0; color:#fff; }
+.settings-row input[type="range"]{ flex:1; accent-color:#ffd700; }
+.settings-input{ width:100%; box-sizing:border-box; margin:6px 0; padding:11px; border-radius:10px; border:1px solid #8a6d1f; background:#0d0a02; color:#fff; font-size:16px; }
+.settings-input::placeholder{ color:#9a8a5a; }
+#googleSignInSlot{ display:flex; justify-content:center; margin:8px 0; }
+</style>
 </head>
 <body>
 <div class="app-shell" id="appShell">
@@ -337,6 +346,7 @@
     <section class="controls-2">
       <button class="btn ghost" id="levelsBtn">🎚️ Level Select</button>
       <button class="btn ghost" id="storyBtn">📖 This Level's Story</button>
+      <button class="btn ghost" id="settingsBtn">⚙️ Settings</button>
     </section>
 
     <p class="how" id="howText">
@@ -404,6 +414,7 @@
     <p id="winText"></p>
     <div class="final-score"><span>FINAL SCORE</span><strong id="winScore">0</strong></div>
     <div class="final-meta"><span id="winTargetMeta"></span><span id="winBestMeta"></span></div>
+    <button class="btn big" id="winSoundBtn" hidden>🔊 Tap for Sound</button>
     <button class="btn primary big" id="winNextBtn">⏭️ Next Level</button>
     <button class="btn big" id="winReplayBtn">↩ Replay Level</button>
     <button class="btn ghost big" id="winLevelsBtn">🎚️ Level Select</button>
@@ -421,6 +432,32 @@
     <div class="final-meta"><span id="loseTargetMeta"></span><span id="loseBestMeta"></span></div>
     <button class="btn primary big" id="loseRetryBtn">↩ Retry Level</button>
     <button class="btn ghost big" id="loseLevelsBtn">🎚️ Level Select</button>
+  </div>
+</div>
+
+<!-- Settings overlay -->
+<div class="overlay" id="settingsOverlay" hidden>
+  <div class="overlay-card">
+    <div class="overlay-emoji">⚙️</div>
+    <h3>SETTINGS</h3>
+    <h2>Sound &amp; Player</h2>
+    <div class="settings-block">
+      <h3>SOUND</h3>
+      <div class="settings-row"><span>🎵 Music — No Rush'n</span><button class="btn" id="musicToggleBtn">🔊 ON</button></div>
+      <label class="settings-row"><span>Music volume</span><input type="range" id="musicVol" min="0" max="100" value="80"></label>
+      <div class="settings-row"><span>✨ Sound effects</span><button class="btn" id="sfxToggleBtn">🔊 ON</button></div>
+      <label class="settings-row"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" value="80"></label>
+    </div>
+    <div class="settings-block">
+      <h3>PLAYER SIGN-IN</h3>
+      <div id="googleSignInSlot"></div>
+      <p class="how">Put your info in so the game knows you:</p>
+      <input class="settings-input" id="profileName" type="text" placeholder="Your name" autocomplete="name">
+      <input class="settings-input" id="profileEmail" type="email" placeholder="Your email" autocomplete="email">
+      <button class="btn primary big" id="profileSaveBtn">Save My Info</button>
+      <p class="how" id="profileSaved"></p>
+    </div>
+    <button class="btn primary big" id="settingsCloseBtn">↩ Back to the Board</button>
   </div>
 </div>
 
@@ -605,11 +642,12 @@ function ensureTrack(){
   if (!trackReady) trackReady = mediaBlobURL(TRACK_URL, "audio/mpeg").then(u => { audio.src = u; });
   return trackReady;
 }
-function playTrack(){
+function playTrack(quiet){
+  if (!prefs.musicOn) return;
   ensureTrack()
     .then(() => audio.play())
     .then(()=>{ $("trackError").style.display = "none"; refreshPlayerUI(); })
-    .catch(()=>{ $("trackError").style.display = "block"; refreshPlayerUI(); });
+    .catch(()=>{ if (!quiet) $("trackError").style.display = "block"; refreshPlayerUI(); });
 }
 /* ---- WIN CLIP — the first 12 seconds of No Rush'n (the drop, "No
    rushn. Take your time…"), looped under every win video. While it
@@ -618,11 +656,12 @@ function playTrack(){
 const winAudio = $("winAudio");
 let winClipReady = null, mainWasPlaying = false;
 function playWinClip(){
+  if (!prefs.musicOn) return;
   mainWasPlaying = !audio.paused && !audio.ended;
   if (mainWasPlaying) audio.pause();
   winAudio.volume = audio.volume; winAudio.muted = muted;
   if (!winClipReady) winClipReady = mediaBlobURL(WIN_CLIP_URL, "audio/mpeg").then(u => { winAudio.src = u; });
-  winClipReady.then(() => { try { winAudio.currentTime = 0; } catch(e){} const p = winAudio.play(); if (p) p.catch(() => {}); }).catch(() => {});
+  winClipReady.then(() => { try { winAudio.currentTime = 0; } catch(e){} const p = winAudio.play(); if (p) p.catch(() => { $("winSoundBtn").hidden = false; }); }).catch(() => { $("winSoundBtn").hidden = false; });
 }
 function stopWinClip(){
   try { winAudio.pause(); } catch(e){}
@@ -630,10 +669,8 @@ function stopWinClip(){
 }
 $("playBtn").addEventListener("click", () => { if (audio.paused) playTrack(); else { audio.pause(); refreshPlayerUI(); } });
 $("restartTrackBtn").addEventListener("click", () => { audio.currentTime = 0; playTrack(); });
-$("volumeSlider").addEventListener("input", e => { audio.volume = e.target.value/100; winAudio.volume = audio.volume; if (audio.volume > 0) muted = false; refreshPlayerUI(); });
-$("muteBtn").addEventListener("click", () => {
-  muted = !muted; audio.muted = muted; winAudio.muted = muted; refreshPlayerUI();
-});
+$("volumeSlider").addEventListener("input", e => { audio.volume = e.target.value/100; winAudio.volume = audio.volume; prefs.musicVol = audio.volume; savePrefs(); if (audio.volume > 0 && !prefs.musicOn) setMusicOn(true); refreshPlayerUI(); });
+$("muteBtn").addEventListener("click", () => { setMusicOn(!prefs.musicOn); });
 audio.addEventListener("timeupdate", () => {
   $("timeNow").textContent = fmtTime(audio.currentTime);
   if (audio.duration) $("progressSlider").value = Math.floor(audio.currentTime / audio.duration * 1000);
@@ -643,6 +680,136 @@ audio.addEventListener("play", refreshPlayerUI);
 audio.addEventListener("pause", refreshPlayerUI);
 audio.addEventListener("error", () => { $("trackError").style.display = "block"; });
 $("progressSlider").addEventListener("input", e => { if (audio.duration) audio.currentTime = e.target.value/1000 * audio.duration; });
+
+/* =====================================================================
+   SOUND PREFS + SETTINGS + SFX + AUTOPLAY
+   - Music comes ON by itself: phones block sound until the first tap,
+     so the track starts on the player's first touch anywhere (and the
+     win clip is primed in that same touch so it can sound under the
+     win video later).
+   - Music and sound effects each have their OWN speaker switch and
+     volume, both living in the Settings panel.
+   ===================================================================== */
+const PREFS_KEY = "norushn-prefs-v1";
+const prefs = { musicOn:true, musicVol:0.8, sfxOn:true, sfxVol:0.8, name:"", email:"" };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch(e){}
+function savePrefs(){ try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch(e){} }
+
+function setMusicOn(on){
+  prefs.musicOn = on; muted = !on; savePrefs();
+  if (!on){ audio.pause(); try { winAudio.pause(); } catch(e){} }
+  refreshPlayerUI(); syncSoundUI();
+  if (on) playTrack();
+}
+function syncSoundUI(){
+  const m = $("musicToggleBtn"), s = $("sfxToggleBtn");
+  if (m) m.textContent = prefs.musicOn ? "🔊 ON" : "🔇 OFF";
+  if (s) s.textContent = prefs.sfxOn ? "🔊 ON" : "🔇 OFF";
+  const mv = $("musicVol"), sv = $("sfxVol");
+  if (mv) mv.value = Math.round(prefs.musicVol * 100);
+  if (sv) sv.value = Math.round(prefs.sfxVol * 100);
+  $("muteBtn").textContent = prefs.musicOn ? "🔊" : "🔇";
+}
+
+/* ---- SFX: tiny synth, no audio files. One master gain = sfx volume. */
+let sfxCtx = null, sfxGain = null;
+function ensureSfx(){
+  if (!sfxCtx){
+    try {
+      sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+      sfxGain = sfxCtx.createGain(); sfxGain.connect(sfxCtx.destination);
+    } catch(e){ sfxCtx = null; }
+  }
+  if (sfxCtx && sfxCtx.state === "suspended") sfxCtx.resume();
+  if (sfxGain) sfxGain.gain.value = prefs.sfxVol * 0.5;
+}
+function tone(f0, f1, dur, type, vol, delay){
+  if (!prefs.sfxOn || !sfxCtx || !sfxGain) return;
+  const t = sfxCtx.currentTime + (delay || 0);
+  const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(sfxGain);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function sfxMatch(depth){ ensureSfx(); const b = 400 + (depth - 1) * 80; tone(b, b * 1.5, 0.12, "triangle", 0.5, 0); tone(b * 1.5, b * 2, 0.1, "sine", 0.32, 0.05); }
+function sfxCombo(depth){ ensureSfx(); const b = 520 + depth * 60; tone(b, b, 0.09, "square", 0.16, 0); tone(b * 1.25, b * 1.25, 0.09, "square", 0.16, 0.07); tone(b * 1.5, b * 1.5, 0.13, "square", 0.18, 0.14); }
+function sfxGold(){ ensureSfx(); tone(1318, 1318, 0.1, "sine", 0.4, 0); tone(1760, 1760, 0.16, "sine", 0.4, 0.08); }
+function sfxBomb(){ ensureSfx(); tone(170, 38, 0.38, "sine", 0.9, 0); tone(90, 30, 0.3, "triangle", 0.6, 0.02); }
+function sfxRoar(){ ensureSfx(); tone(85, 320, 0.55, "sawtooth", 0.32, 0); tone(92, 300, 0.55, "sawtooth", 0.28, 0.03); tone(180, 520, 0.4, "triangle", 0.2, 0.1); }
+function sfxInvalid(){ ensureSfx(); tone(150, 110, 0.08, "square", 0.2, 0); }
+
+/* ---- First-touch unlock: start music, prime the win clip, wake SFX. */
+let audioUnlocked = false;
+function unlockAudio(){
+  if (audioUnlocked) return; audioUnlocked = true;
+  ensureSfx();
+  if (prefs.musicOn) playTrack(true);
+  if (!winClipReady) winClipReady = mediaBlobURL(WIN_CLIP_URL, "audio/mpeg").then(u => { winAudio.src = u; });
+  winClipReady.then(() => {
+    const p = winAudio.play();
+    if (p) p.then(() => { winAudio.pause(); try { winAudio.currentTime = 0; } catch(e){} }).catch(() => {});
+  }).catch(() => {});
+}
+document.addEventListener("pointerdown", unlockAudio);
+
+/* ---- Settings panel wiring ---- */
+$("settingsBtn").addEventListener("click", () => { hideAllOverlays(); $("settingsOverlay").hidden = false; syncSoundUI(); });
+$("settingsCloseBtn").addEventListener("click", hideAllOverlays);
+$("musicToggleBtn").addEventListener("click", () => setMusicOn(!prefs.musicOn));
+$("sfxToggleBtn").addEventListener("click", () => { prefs.sfxOn = !prefs.sfxOn; savePrefs(); syncSoundUI(); if (prefs.sfxOn) sfxGold(); });
+$("musicVol").addEventListener("input", e => { prefs.musicVol = e.target.value / 100; audio.volume = prefs.musicVol; winAudio.volume = prefs.musicVol; $("volumeSlider").value = e.target.value; savePrefs(); });
+$("sfxVol").addEventListener("input", e => { prefs.sfxVol = e.target.value / 100; savePrefs(); ensureSfx(); });
+$("winSoundBtn").addEventListener("click", () => { $("winSoundBtn").hidden = true; const p = winAudio.play(); if (p) p.catch(() => {}); });
+
+/* ---- Player profile (their info, kept on their device) ---- */
+$("profileName").value = prefs.name || "";
+$("profileEmail").value = prefs.email || "";
+if (prefs.name) $("profileSaved").textContent = "Signed in as " + prefs.name + (prefs.email ? " • " + prefs.email : "");
+$("profileSaveBtn").addEventListener("click", () => {
+  prefs.name = $("profileName").value.trim();
+  prefs.email = $("profileEmail").value.trim();
+  savePrefs();
+  $("profileSaved").textContent = prefs.name ? "Saved — welcome to the family, " + prefs.name + ". 🐆" : "Saved.";
+});
+
+/* ---- Google sign-in (activates when a Google client key is set) ---- */
+const GOOGLE_CLIENT_ID = "";
+function initGoogleSignIn(){
+  if (!GOOGLE_CLIENT_ID) return;
+  const s = document.createElement("script");
+  s.src = "https://accounts.google.com/gsi/client";
+  s.async = true; s.defer = true;
+  s.onload = () => {
+    try {
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (resp) => {
+        try {
+          const payload = JSON.parse(atob(resp.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+          prefs.name = payload.name || prefs.name;
+          prefs.email = payload.email || prefs.email;
+          savePrefs();
+          $("profileName").value = prefs.name; $("profileEmail").value = prefs.email;
+          $("profileSaved").textContent = "Signed in with Google — welcome, " + prefs.name + ". 🐆";
+        } catch(e){}
+      }});
+      google.accounts.id.renderButton($("googleSignInSlot"), { theme: "filled_black", size: "large", text: "signin_with", shape: "pill" });
+    } catch(e){}
+  };
+  document.head.appendChild(s);
+}
+initGoogleSignIn();
+
+/* Apply saved prefs, sync the UI, and try to start the music right away
+   (desktops may allow it; phones start it on the first touch instead). */
+audio.volume = prefs.musicVol; winAudio.volume = prefs.musicVol;
+$("volumeSlider").value = Math.round(prefs.musicVol * 100);
+muted = !prefs.musicOn;
+syncSoundUI(); refreshPlayerUI();
+if (prefs.musicOn) playTrack(true);
 
 /* =====================================================================
    BOARD ENGINE
@@ -888,6 +1055,7 @@ async function checkRoar(){
     meter = 0;
     const bonus = roarBonus();
     boardFlash("PANTHER ROAR! +" + bonus, 1200);
+    sfxRoar();
     tiltBoard(true);
     addScore(bonus * scoreMultiplier());
     renderHUD();
@@ -948,6 +1116,9 @@ async function resolveBoard(origin){
       if (cell.special === "gold" && level().n >= 2) addScore(20 * scoreMultiplier());
       if (cell.special === "panther") addScore(60 * scoreMultiplier());
     }
+    sfxMatch(depth);
+    if (depth >= 2) sfxCombo(depth);
+    if (spawn) { if (spawn.special === "panther") sfxBomb(); else sfxGold(); }
     renderHUD();
     await sleep(430);
     for (const {r, c} of toClear.values()) board[r][c] = null;
@@ -971,11 +1142,13 @@ async function detonate(r, c){
   const toClear = new Map();
   if (cell.special === "panther"){
     boardFlash("PANTHER BOMB!", 900);
+    sfxBomb();
     tiltBoard(true);
     for (let rr = r-1; rr <= r+1; rr++) for (let cc = c-1; cc <= c+1; cc++)
       if (inBounds(rr,cc) && board[rr][cc]) toClear.set(key(rr,cc), { r:rr, c:cc, cell:board[rr][cc] });
   } else { // gold — clear the whole row
     boardBanner("🌟 GOLDEN CD — ROW CLEAR!", 900);
+    sfxGold();
     tiltBoard(true);
     for (let cc = 0; cc < COLS; cc++)
       if (board[r][cc]) toClear.set(key(r,cc), { r, c:cc, cell:board[r][cc] });
@@ -1015,6 +1188,7 @@ async function trySwap(a, b){
     // Invalid swap: bounce back, NO move consumed.
     board[a.r][a.c] = cellA; board[b.r][b.c] = cellB;
     wrapEl.classList.remove("shake"); void wrapEl.offsetWidth; wrapEl.classList.add("shake");
+    sfxInvalid();
     renderBoard();
     selected = null;
     busy = false;
@@ -1081,7 +1255,7 @@ boardEl.addEventListener("pointercancel", () => { dragStart = null; });
    LEVEL FLOW — story cards, win / lose, level select
    ===================================================================== */
 function hideAllOverlays(){
-  ["storyOverlay","winOverlay","loseOverlay","levelsOverlay"].forEach(id => $(id).hidden = true);
+  ["storyOverlay","winOverlay","loseOverlay","levelsOverlay","settingsOverlay"].forEach(id => $(id).hidden = true);
   const v = $("winVideo"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
   stopWinClip();
 }
@@ -1131,6 +1305,7 @@ function endLevel(){
     $("winNextBtn").style.display = L.n === 10 ? "none" : "";
     const v = $("winVideo");
     v.muted = true; v.loop = true;
+    $("winSoundBtn").hidden = true;
     $("winOverlay").hidden = false;
     mediaBlobURL(winVideoFor(L.n), "video/mp4")
       .then(u => { v.src = u; const pv = v.play(); if (pv) pv.catch(() => {}); })
