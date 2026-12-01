@@ -231,6 +231,7 @@
     box-shadow:0 30px 80px #000, 0 0 36px #facc1522;
   }
   .overlay-emoji{font-size:54px;}
+  .story-still{width:100%; height:auto; border-radius:14px; margin-bottom:12px; box-shadow:0 8px 28px rgba(0,0,0,.55); border:1px solid rgba(255,215,0,.25);}
   .overlay-card h2{font-size:29px; margin:8px 0; color:var(--gold-soft); line-height:1.1;}
   .overlay-card h3{margin:0 0 4px; font-size:11px; letter-spacing:.2em; color:var(--gold); font-weight:900;}
   .overlay-card p{color:var(--muted); line-height:1.55; margin:8px 0;}
@@ -385,6 +386,7 @@
 <!-- Story card overlay -->
 <div class="overlay" id="storyOverlay" hidden>
   <div class="overlay-card">
+    <img class="story-still" id="storyStill" alt="" hidden>
     <div class="overlay-emoji" id="storyEmoji">🛏️</div>
     <h3 id="storyKicker">LEVEL 1</h3>
     <h2 id="storyTitle">The Bedroom Studio</h2>
@@ -531,6 +533,15 @@ mediaBlobURL(STREETS_SPARKLE_URL, "image/png").then(u => {
   streetsSparkleURL = u;
   const sl = $("storyLogo"); if (sl) sl.src = u;
 }).catch(() => {});
+// Level open-screen stills: a frame from each level's winner video.
+const stillURLs = {};
+for (let i = 1; i <= 10; i++){
+  const n = i, nn = String(i).padStart(2, "0");
+  mediaBlobURL("media/still-" + nn + ".jpg.b64.txt", "image/jpeg").then(u => {
+    stillURLs[n] = u;
+    if (!$("storyOverlay").hidden && level().n === n && $("storyStill").hidden) showStoryCard();
+  }).catch(() => {});
+}
 
 /* Decode a base64-text media file (same folder tree as this page) into
    a playable Blob URL. Fetched once per file, then cached. */
@@ -1341,6 +1352,9 @@ function startLevel(idx, showStory){
 }
 function showStoryCard(){
   const L = level();
+  const still = $("storyStill");
+  if (stillURLs[L.n]){ still.src = stillURLs[L.n]; still.alt = L.name; still.hidden = false; $("storyEmoji").style.display = "none"; }
+  else { still.hidden = true; $("storyEmoji").style.display = ""; }
   $("storyEmoji").textContent = L.emoji;
   $("storyKicker").textContent = "LEVEL " + L.n + " OF 10 — WHOWANTSUM RECORDS";
   $("storyTitle").textContent = L.name;
