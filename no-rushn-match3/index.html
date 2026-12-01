@@ -523,6 +523,11 @@ const ALBUM = [
 const WIN_CLIP_URL = "media/win-clip.mp3.b64.txt";
 const STREETS_LOGO_URL = "media/streets-logo.png.b64.txt";
 const STREETS_SPARKLE_URL = "media/streets-logo-sparkle.png.b64.txt";
+/* The media cache MUST be declared before the first top-level
+   mediaBlobURL() calls below — a const used before its line runs
+   throws and kills the whole script (that bug froze the game on
+   Dec 1: empty board, dead buttons). Keep it above the calls. */
+const _mediaCache = {};
 let streetsLogoURL = null, streetsSparkleURL = null;
 mediaBlobURL(STREETS_LOGO_URL, "image/png").then(u => {
   streetsLogoURL = u;
@@ -544,8 +549,8 @@ for (let i = 1; i <= 10; i++){
 }
 
 /* Decode a base64-text media file (same folder tree as this page) into
-   a playable Blob URL. Fetched once per file, then cached. */
-const _mediaCache = {};
+   a playable Blob URL. Fetched once per file, then cached.
+   (_mediaCache itself is declared up by the album constants.) */
 function mediaBlobURL(path, mime){
   if (_mediaCache[path]) return _mediaCache[path];
   _mediaCache[path] = fetch(path)
