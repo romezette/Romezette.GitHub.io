@@ -655,15 +655,29 @@ function playTrack(quiet){
    main track resumes if it was playing. ---- */
 const winAudio = $("winAudio");
 let winClipReady = null, mainWasPlaying = false;
+let winScreenOpen = false;
+function tryWinPlay(){
+  const p = winAudio.play();
+  if (p) p.catch(() => {
+    // A late priming pause can abort this play — retry once before
+    // falling back to the tap-for-sound button.
+    setTimeout(() => {
+      if (!winScreenOpen || !winAudio.paused) return;
+      const p2 = winAudio.play();
+      if (p2) p2.catch(() => { $("winSoundBtn").hidden = false; });
+    }, 350);
+  });
+}
 function playWinClip(){
   if (!prefs.musicOn) return;
   mainWasPlaying = !audio.paused && !audio.ended;
   if (mainWasPlaying) audio.pause();
   winAudio.volume = audio.volume; winAudio.muted = muted;
   if (!winClipReady) winClipReady = mediaBlobURL(WIN_CLIP_URL, "audio/mpeg").then(u => { winAudio.src = u; });
-  winClipReady.then(() => { try { winAudio.currentTime = 0; } catch(e){} const p = winAudio.play(); if (p) p.catch(() => { $("winSoundBtn").hidden = false; }); }).catch(() => { $("winSoundBtn").hidden = false; });
+  winClipReady.then(() => { try { winAudio.currentTime = 0; } catch(e){} tryWinPlay(); }).catch(() => { $("winSoundBtn").hidden = false; });
 }
 function stopWinClip(){
+  winScreenOpen = false;
   try { winAudio.pause(); } catch(e){}
   if (mainWasPlaying){ mainWasPlaying = false; playTrack(); }
 }
@@ -752,7 +766,7 @@ function unlockAudio(){
   if (!winClipReady) winClipReady = mediaBlobURL(WIN_CLIP_URL, "audio/mpeg").then(u => { winAudio.src = u; });
   winClipReady.then(() => {
     const p = winAudio.play();
-    if (p) p.then(() => { winAudio.pause(); try { winAudio.currentTime = 0; } catch(e){} }).catch(() => {});
+    if (p) p.then(() => { if (!winScreenOpen) { winAudio.pause(); try { winAudio.currentTime = 0; } catch(e){} } }).catch(() => {});
   }).catch(() => {});
 }
 document.addEventListener("pointerdown", unlockAudio);
@@ -1305,6 +1319,7 @@ function endLevel(){
     $("winNextBtn").style.display = L.n === 10 ? "none" : "";
     const v = $("winVideo");
     v.muted = true; v.loop = true;
+    winScreenOpen = true;
     $("winSoundBtn").hidden = true;
     $("winOverlay").hidden = false;
     mediaBlobURL(winVideoFor(L.n), "video/mp4")
