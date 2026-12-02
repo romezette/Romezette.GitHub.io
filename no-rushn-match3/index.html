@@ -244,6 +244,7 @@
   .final-score strong{font-size:40px; color:var(--gold);}
   .final-meta{display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:12px; margin-bottom:14px; flex-wrap:wrap;}
   .overlay-card .btn{margin-top:8px;}
+  .door{text-decoration:none;}
   .level-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:14px 0 6px;}
   .level-cell{
     border:1px solid var(--line); background:#171300; color:var(--muted); border-radius:12px;
@@ -411,9 +412,27 @@
     <div class="final-score"><span>FINAL SCORE</span><strong id="winScore">0</strong></div>
     <div class="final-meta"><span id="winTargetMeta"></span><span id="winBestMeta"></span></div>
     <button class="btn big" id="winSoundBtn" hidden>🔊 Tap for Sound</button>
+    <button class="btn primary big" id="winFinaleBtn" hidden>👑 Enter Your Empire</button>
     <button class="btn primary big" id="winNextBtn">⏭️ Next Level</button>
     <button class="btn big" id="winReplayBtn">↩ Replay Level</button>
     <button class="btn ghost big" id="winLevelsBtn">🎚️ Level Select</button>
+  </div>
+</div>
+
+<!-- Finale overlay: the true end page, reached from the Level 10 win
+     screen. The crowned-emblem still, the payoff line, and the three
+     doors out to Romezette's world (album / book / the other game). -->
+<div class="overlay" id="finaleOverlay" hidden>
+  <div class="overlay-card">
+    <img class="story-still" id="finaleHero" alt="" hidden>
+    <h3>👑 WHOWANTSUM RECORDS 👑</h3>
+    <h2>YOU BUILT THE EMPIRE</h2>
+    <p>Ten levels. One label. From a Houston bedroom to the top — and you did it the only way it works: no rush'n, just hits.</p>
+    <div class="final-score"><span>LEVEL 10 SCORE</span><strong id="finaleScore">0</strong></div>
+    <a class="btn primary big door" href="https://pantherlyfeglobal.net/no-rushn" target="_blank" rel="noopener">🎧 HEAR THE ALBUM — NO RUSH'N</a>
+    <a class="btn big door" href="https://pantherlyfeglobal.net/product-page/rhythm-of-resilience-ebook-free-giveaway" target="_blank" rel="noopener">📖 GET THE BOOK FREE</a>
+    <a class="btn big door" href="https://pantherlyfeglobal.net/right-mind-run" target="_blank" rel="noopener">🎮 PLAY RIGHT MIND RUN</a>
+    <button class="btn ghost big" id="finaleKeepBtn">↩ Keep Playing</button>
   </div>
 </div>
 
@@ -1349,7 +1368,7 @@ boardEl.addEventListener("pointercancel", () => { dragStart = null; });
    LEVEL FLOW — story cards, win / lose, level select
    ===================================================================== */
 function hideAllOverlays(){
-  ["storyOverlay","winOverlay","loseOverlay","levelsOverlay","settingsOverlay"].forEach(id => $(id).hidden = true);
+  ["storyOverlay","winOverlay","loseOverlay","levelsOverlay","settingsOverlay","finaleOverlay"].forEach(id => $(id).hidden = true);
   const v = $("winVideo"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
   stopWinClip();
 }
@@ -1401,6 +1420,8 @@ function endLevel(){
     $("winTargetMeta").textContent = "🏆 Target: " + L.target.toLocaleString();
     $("winBestMeta").textContent = "⭐ Best: " + Math.max(prevBest, score).toLocaleString();
     $("winNextBtn").style.display = L.n === 10 ? "none" : "";
+    $("winFinaleBtn").hidden = L.n !== 10;
+    if (L.n === 10) $("finaleScore").textContent = score.toLocaleString();
     const v = $("winVideo");
     v.muted = true; v.loop = true;
     winScreenOpen = true;
@@ -1418,6 +1439,15 @@ function endLevel(){
     $("loseOverlay").hidden = false;
   }
   renderHUD();
+}
+/* The FINALE: the game's true end page, opened from the Level 10 win
+   screen. Crowned-emblem hero, the payoff, and the three doors. */
+function showFinale(){
+  hideAllOverlays();
+  const hero = $("finaleHero");
+  if (stillURLs[10]){ hero.src = stillURLs[10]; hero.alt = "WhoWantSum Records — Empire"; hero.hidden = false; }
+  else hero.hidden = true;
+  $("finaleOverlay").hidden = false;
 }
 function showLevelSelect(){
   const grid = $("levelGrid");
@@ -1442,6 +1472,8 @@ $("storyStartBtn").addEventListener("click", () => { hideAllOverlays(); });
 $("storyLevelsBtn").addEventListener("click", showLevelSelect);
 $("levelsCloseBtn").addEventListener("click", hideAllOverlays);
 $("winNextBtn").addEventListener("click", () => { if (levelIdx < LEVELS.length - 1) startLevel(levelIdx + 1, true); });
+$("winFinaleBtn").addEventListener("click", showFinale);
+$("finaleKeepBtn").addEventListener("click", showLevelSelect);
 $("winReplayBtn").addEventListener("click", () => startLevel(levelIdx, false));
 $("winLevelsBtn").addEventListener("click", showLevelSelect);
 $("loseRetryBtn").addEventListener("click", () => startLevel(levelIdx, false));
