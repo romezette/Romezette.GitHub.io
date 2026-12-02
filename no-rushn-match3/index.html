@@ -222,6 +222,9 @@
     display:flex; align-items:flex-start; justify-content:center;
   }
   .overlay[hidden]{display:none;}
+  #coverOverlay{z-index:90;}
+  .cover-card{padding:12px; text-align:center;}
+  .cover-img{width:100%; height:auto; display:block; border-radius:14px; border:1px solid #d4af37; cursor:pointer;}
   .overlay-card{
     width:100%; max-width:440px; margin:auto; text-align:center; position:relative;
     background:linear-gradient(180deg,#1a1500,#050505);
@@ -436,6 +439,15 @@
   </div>
 </div>
 
+<!-- Cover splash: the game's cover art is the first thing a player
+     sees; one tap on PLAY (or the art) lifts it to the story card. -->
+<div class="overlay" id="coverOverlay" hidden>
+  <div class="overlay-card cover-card">
+    <img class="cover-img" id="coverImg" alt="NO RUSH'N — The Match 3 · WhoWantSum Records Game">
+    <button class="btn primary big" id="coverPlayBtn">▶ PLAY</button>
+  </div>
+</div>
+
 <!-- Lose overlay -->
 <div class="overlay" id="loseOverlay" hidden>
   <div class="overlay-card">
@@ -565,6 +577,10 @@ mediaBlobURL(NORUSHN_LOGO_URL, "image/png").then(u => {
   if (sl){ sl.src = u; if (!$("storyOverlay").hidden) sl.hidden = false; }
   const bl = $("brandLogo");
   if (bl){ bl.src = u; bl.hidden = false; }
+}).catch(() => {});
+/* The game cover (Rome's generated cover art, Dec 1) for the splash. */
+mediaBlobURL("media/cover.jpg.b64.txt", "image/jpeg").then(u => {
+  $("coverImg").src = u;
 }).catch(() => {});
 // Level open-screen stills: a frame from each level's winner video.
 const stillURLs = {};
@@ -1474,6 +1490,9 @@ $("levelsCloseBtn").addEventListener("click", hideAllOverlays);
 $("winNextBtn").addEventListener("click", () => { if (levelIdx < LEVELS.length - 1) startLevel(levelIdx + 1, true); });
 $("winFinaleBtn").addEventListener("click", showFinale);
 $("finaleKeepBtn").addEventListener("click", showLevelSelect);
+const dismissCover = () => { $("coverOverlay").hidden = true; };
+$("coverPlayBtn").addEventListener("click", dismissCover);
+$("coverImg").addEventListener("click", dismissCover);
 $("winReplayBtn").addEventListener("click", () => startLevel(levelIdx, false));
 $("winLevelsBtn").addEventListener("click", showLevelSelect);
 $("loseRetryBtn").addEventListener("click", () => startLevel(levelIdx, false));
@@ -1509,6 +1528,7 @@ $("shuffleBtn").addEventListener("click", async () => {
    Select is one tap away for replays. */
 startLevel(Math.min(save.unlocked, 10) - 1, true);
 refreshPlayerUI();
+$("coverOverlay").hidden = false;
 </script>
 </body>
 </html>
